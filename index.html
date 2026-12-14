@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="hi-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shatranj Arena</title>
+<link rel="manifest" href="manifest.json">
+<meta name="claude:search" content="Animated chess game against the computer with easy, medium and high levels, a game clock, limited hints that grow when you win, and a dramatic checkmate animation. Also known as shatranj.">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#ece8fb;--ink:#1d1740;--card:#fff;--gold:#b77900;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#120e2b;--ink:#f1edff;--card:#221b4a;--gold:#ffc53d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#120e2b;--ink:#f1edff;--card:#221b4a;--gold:#ffc53d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px Unbounded,system-ui,sans-serif;overflow-x:hidden}
+main{max-width:520px;margin:auto;padding:12px}
+h1{font-size:22px;margin:4px 0 12px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0}
+button,select{font:inherit;font-size:12px;color:var(--ink);background:var(--card);border:2px solid transparent;border-radius:10px;padding:9px 12px;cursor:pointer}
+button:active{transform:scale(.93)}
+button:focus-visible,select:focus-visible,.sq:focus-visible{outline:3px solid var(--gold)}
+button:disabled{opacity:.4}
+.clock{background:var(--card);border-radius:10px;padding:8px 14px;font-size:18px;font-variant-numeric:tabular-nums;border:2px solid transparent;transition:.3s}
+.clock.on{border-color:var(--gold);box-shadow:0 0 18px var(--gold)}
+.clock.low{color:#ff4d6d;animation:beat .6s infinite}
+#board{position:relative;width:100%;aspect-ratio:1;border-radius:8px;box-shadow:0 14px 40px #0007;container-type:inline-size}
+.sq{position:absolute;width:12.5%;height:12.5%;background:#b9aef0;border:0;border-radius:0;padding:0}
+.sq.d{background:#6c55c4}
+.sq:active{transform:none}
+.sq.last{box-shadow:inset 0 0 0 99px #ffd2443d}
+.sq.sel{box-shadow:inset 0 0 0 99px #ffd24499}
+.sq.dot::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#160b45a0;animation:pop .25s}
+.sq.cap::after{inset:5%;background:none;border:4px solid #ff4d6d}
+.sq.hint{animation:hint .7s infinite alternate}
+.sq.check{background:radial-gradient(#ff2e55,#ff2e5500 75%),#6c55c4;animation:beat .5s infinite}
+.pc{position:absolute;width:12.5%;height:12.5%;display:grid;place-items:center;font:9.8cqw/1 "Segoe UI Symbol","Noto Sans Symbols2",serif;pointer-events:none;transition:left .42s cubic-bezier(.3,1.35,.5,1),top .42s cubic-bezier(.3,1.35,.5,1);z-index:2;animation:drop .6s backwards}
+.pc.w{color:#fffaf0;text-shadow:0 0 2px #000,0 0 2px #000,0 4px 6px #0008}
+.pc.b{color:#160d2e;text-shadow:0 0 2px #fff,0 4px 6px #0008}
+.pc span{display:block}
+.pc.moving{z-index:4}
+.pc.moving span{animation:hop .42s}
+.pc.die{animation:die .5s forwards}
+.pc.fall span{animation:fall 1.3s .2s forwards;transform-origin:50% 90%}
+.spark{position:absolute;width:8px;height:8px;border-radius:2px;pointer-events:none;z-index:6}
+#status{min-height:20px;text-align:center}
+#level,[hidden]{display:none!important}
+#menu{position:fixed;inset:0;z-index:15;background:var(--bg);display:grid;place-content:center;gap:14px;text-align:center;padding:24px}
+#menu div{display:grid;gap:14px}
+#menu button{font-size:17px;padding:18px 40px;border-color:var(--gold);animation:pop .4s backwards}
+#by{text-align:center;font:30px Monoton,cursive;color:var(--gold);margin:16px 0}
+#by small{display:block;font:12px Unbounded,sans-serif;color:var(--ink)}
+.shake{animation:shake .6s}
+#over{position:fixed;inset:0;display:none;place-content:center;justify-items:center;text-align:center;gap:16px;padding:20px;background:#0b0620c9;color:#fff;z-index:20;overflow:hidden}
+#over.show{display:grid;animation:flash .7s}
+#over::before{content:"";position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax;background:repeating-conic-gradient(#ffc53d22 0 8deg,transparent 8deg 20deg);animation:spin 14s linear infinite}
+#over>*{position:relative;z-index:1}
+#over>.spark{position:absolute;z-index:0}
+#why{white-space:pre-line;text-align:left;font-size:12px;line-height:1.7;background:#1d1345;border-radius:12px;padding:14px;margin:0;max-width:440px;max-height:45vh;overflow:auto}
+#word{font-weight:800;font-size:min(10vw,54px);display:flex;color:#ffc53d;text-shadow:0 5px 0 #c2185b,0 0 30px #ffc53d}
+#word i{font-style:normal;animation:slam .5s backwards}
+.ring{position:absolute!important;left:50%;top:50%;width:40px;height:40px;margin:-20px;border:5px solid #ffc53d;border-radius:50%;animation:ring 1.3s ease-out forwards}
+@keyframes pop{from{transform:scale(0)}}
+@keyframes drop{from{opacity:0;transform:translateY(-300%) scale(2) rotate(40deg)}}
+@keyframes hop{50%{transform:translateY(-35%) scale(1.35)}}
+@keyframes die{to{opacity:0;transform:scale(2.4) rotate(220deg)}}
+@keyframes fall{30%{transform:rotate(-15deg)}to{transform:rotate(105deg);opacity:.6}}
+@keyframes beat{50%{filter:brightness(1.45)}}
+@keyframes hint{from{box-shadow:inset 0 0 0 3px #3dffb5}to{box-shadow:inset 0 0 22px 6px #3dffb5}}
+@keyframes shake{20%,60%{transform:translate(-9px,4px) rotate(-1deg)}40%,80%{transform:translate(9px,-4px) rotate(1deg)}}
+@keyframes flash{0%{background:#fff}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slam{from{opacity:0;transform:scale(5) rotate(-30deg)}}
+@keyframes ring{to{transform:scale(30);opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation-duration:.01s!important;transition:none!important}}
+</style></head><body>
+<main>
+<h1>Shatranj Arena</h1>
+<div class="row">
+<select id="level" aria-label="Mode"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">High</option></select>
+<select id="mins" aria-label="Time"><option value="3">3 min</option><option value="5">5 min</option><option value="10" selected>10 min</option><option value="20">20 min</option></select>
+<button id="home">Menu</button>
+<button id="new">Naya game</button>
+<button id="mute">🔊 Sound on</button>
+</div>
+<div class="row"><span id="nb">Computer</span><div class="clock" id="cb"></div></div>
+<div id="board"></div>
+<div class="row"><span id="nw">Aap (safed)</span><div class="clock" id="cw"></div></div>
+<div class="row"><button id="hint"></button><span id="wins"></span></div>
+<p id="status" aria-live="polite"></p>
+<p id="by"><small>made by</small>PRATAP</p>
+</main>
+<div id="menu">
+<h1>Shatranj Arena</h1>
+<div id="modes"><button id="vsc">1. Computer</button><button id="vsp">2. 2 Player</button></div>
+<div id="levels" hidden><button data-l="1">Easy</button><button data-l="2">Medium</button><button data-l="3">High</button><button id="back">Wapas</button></div>
+</div>
+<div id="over"><div id="word"></div><p id="why"></p><button id="again">Play again</button><button id="view">Board dekho</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), FILES='abcdefgh', G={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
+let save={hints:3,wins:0};
+try{save=JSON.parse(localStorage.getItem('arena'))||save}catch(e){}
+const persist=()=>{try{localStorage.setItem('arena',JSON.stringify(save))}catch(e){}};
+let two=false,game,pieces,sel,time,over,busy,started,tick,last,gen=0,squares={};
+const pos=(el,s)=>{el.style.left=FILES.indexOf(s[0])*12.5+'%';el.style.top=(8-s[1])*12.5+'%'};
+
+for(let r=8;r>0;r--)for(let f=0;f<8;f++){
+  const s=FILES[f]+r,b=document.createElement('button');
+  b.className='sq'+((f+r)%2?' d':'');b.setAttribute('aria-label',s);pos(b,s);
+  b.onclick=()=>tap(s);$('board').append(b);squares[s]=b;
+}
+function addPiece(s,p,delay){
+  const e=document.createElement('div');e.className='pc '+p.color;
+  e.innerHTML='<span>'+G[p.type]+'\uFE0E</span>';e.style.animationDelay=delay+'ms';
+  pos(e,s);$('board').append(e);pieces[s]=e;
+}
+function start(){
+  gen++;game=new Chess();sel=null;over=busy=started=false;
+  time={w:$('mins').value*60000,b:$('mins').value*60000};
+  document.querySelectorAll('.pc,.spark').forEach(e=>e.remove());pieces={};
+  let i=0;for(const s in squares){squares[s].className=squares[s].className.replace(/ (sel|dot|cap|last|hint|check)/g,'');const p=game.get(s);if(p)addPiece(s,p,i++*25)}
+  $('over').className='';$('status').textContent=two?'Safed ki chaal.':'Aapki chaal. Piece chuno.';
+  $('nw').textContent=two?'Player 1 (safed)':'Aap (safed)';$('nb').textContent=two?'Player 2 (kaale)':'Computer';
+  $('hint').hidden=$('wins').hidden=two;
+  clearInterval(tick);last=Date.now();tick=setInterval(clock,200);hud();clock();
+}
+function clock(){
+  const now=Date.now(),t=game.turn();
+  if(started&&!over)time[t]-=now-last;
+  last=now;
+  for(const c of ['w','b']){
+    const s=Math.max(0,Math.ceil(time[c]/1000)),e=$('c'+c);
+    e.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+    e.className='clock'+(t===c&&!over?' on':'')+(s<=30?' low':'');
+  }
+  if(!over&&time[t]<=0)finish(t==='w'?'b':'w','Time khatam!','TIME UP');
+}
+function hud(){
+  $('hint').textContent='💡 Hint ('+save.hints+')';
+  $('hint').disabled=!save.hints||over||busy;
+  $('wins').textContent='Jeet: '+save.wins;
+}
+const clear=(...c)=>Object.values(squares).forEach(e=>e.classList.remove(...c));
+function tap(s){
+  if(over||busy)return;
+  const m=sel&&game.moves({square:sel,verbose:true}).find(m=>m.to===s);
+  if(m){clear('sel','dot','cap','hint');sel=null;play(m);return}
+  clear('sel','dot','cap');sel=null;
+  const p=game.get(s);
+  if(!p||p.color!==game.turn())return;
+  sel=s;squares[s].classList.add('sel');
+  for(const m of game.moves({square:s,verbose:true})){squares[m.to].classList.add('dot');if(m.captured)squares[m.to].classList.add('cap')}
+}
+function burst(s,n){
+  const x=(FILES.indexOf(s[0])+.5)*12.5,y=(8.5-s[1])*12.5,w=$('board').clientWidth;
+  for(let i=0;i<n;i++){
+    const d=document.createElement('div');d.className='spark';
+    d.style.cssText=`left:${x}%;top:${y}%;background:hsl(${Math.random()*60+10} 100% 60%)`;
+    $('board').append(d);
+    const a=Math.random()*7,r=Math.random()*w*.25+20;
+    d.animate([{transform:'none'},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r}px) rotate(400deg) scale(0)`}],{duration:700,easing:'cubic-bezier(.1,.8,.3,1)'}).onfinish=()=>d.remove();
+  }
+}
+function shake(){const b=$('board');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}
+function slide(from,to){
+  const e=pieces[from];delete pieces[from];pieces[to]=e;
+  e.style.animation='none';e.classList.remove('moving');void e.offsetWidth;e.style.animation='';
+  e.style.animationName='none';e.classList.add('moving');pos(e,to);
+}
+function play(m){
+  const r=game.move({from:m.from,to:m.to,promotion:'q'});started=true;
+  clear('last','check','hint');squares[r.from].classList.add('last');squares[r.to].classList.add('last');
+  if(r.captured){
+    const at=r.flags.includes('e')?r.to[0]+r.from[1]:r.to,v=pieces[at];delete pieces[at];
+    v.style.animation='';v.classList.add('die');burst(at,28);shake();setTimeout(()=>v.remove(),500);
+  }
+  slide(r.from,r.to);
+  sfx(r.captured?'cap':/[kq]/.test(r.flags)?'castle':r.promotion?'hint':'move');
+  if(/[kq]/.test(r.flags)){const k=r.flags.includes('k');slide((k?'h':'a')+r.from[1],(k?'f':'d')+r.from[1])}
+  if(r.promotion){pieces[r.to].firstChild.textContent=G.q+'\uFE0E';burst(r.to,40)}
+  if(game.in_check()){
+    const k=Object.keys(squares).find(s=>{const p=game.get(s);return p&&p.type==='k'&&p.color===game.turn()});
+    squares[k].classList.add('check');shake();setTimeout(()=>sfx('check'),180);
+    if(game.in_checkmate()){pieces[k].classList.add('fall');burst(k,60);return finish(r.color,reason(k,r.color),'CHECKMATE')}
+  }
+  if(game.game_over())return finish(null,game.in_stalemate()?'Stalemate: check nahi hai, par koi legal chaal bhi nahi bachi.':game.in_threefold_repetition()?'Ek hi position 3 baar aa gayi.':game.insufficient_material()?'Mate karne layak pieces nahi bache.':'50 chaal tak na capture hua, na pawn chala.','DRAW');
+  busy=!two&&game.turn()==='b';hud();
+  $('status').textContent=game.in_check()?'Check! Raja bachao.':busy?'Computer soch raha hai…':two?(game.turn()==='w'?'Safed':'Kaale')+' ki chaal.':'Aapki chaal.';
+  if(busy){const g=gen;setTimeout(()=>{if(g===gen&&!over){const c=best(+$('level').value);play(c)}},700)}
+}
+const V={p:100,n:320,b:330,r:500,q:900,k:0};
+function score(){
+  let s=0;game.board().forEach((row,y)=>row.forEach((p,x)=>{
+    if(!p)return;
+    const centre=7-Math.abs(x-3.5)-Math.abs(y-3.5);
+    let v=V[p.type];
+    if(p.type==='p')v+=(p.color==='w'?6-y:y-1)*8+centre*3;else if(p.type!=='k'&&p.type!=='r')v+=centre*8;
+    s+=p.color==='w'?v:-v;
+  }));
+  return game.turn()==='w'?s:-s;
+}
+const ordered=()=>game.moves({verbose:true}).sort((a,b)=>(b.captured?V[b.captured]*10-V[b.piece]:0)-(a.captured?V[a.captured]*10-V[a.piece]:0));
+let deadline;
+function search(d,a,b,q){
+  if(d<=0){
+    const s=score();
+    if(q<=0||s>=b||Date.now()>deadline)return s;
+    a=Math.max(a,s);
+    for(const m of ordered().filter(m=>m.captured)){game.move(m);const v=-search(0,-b,-a,q-1);game.undo();if(v>=b)return v;a=Math.max(a,v)}
+    return a;
+  }
+  const ms=ordered();
+  if(!ms.length)return game.in_check()?-1e5-d:0;
+  for(const m of ms){
+    game.move(m);const v=-search(d-1,-b,-a,q);game.undo();
+    if(v>a)a=v;
+    if(a>=b||Date.now()>deadline)break;
+  }
+  return a;
+}
+function best(level){
+  let ms=ordered();
+  if(level===1&&Math.random()<.4)return ms[Math.random()*ms.length|0];
+  deadline=Date.now()+(level===3?4000:2000);
+  let pick=ms[0];
+  for(let d=1;d<=level;d++){
+    let top=-Infinity,found;
+    for(const m of ms){
+      game.move(m);
+      let v=-search(d-1,-Infinity,-top,level>1?(level===3?3:1):0);
+      if(game.in_threefold_repetition())v=0;
+      game.undo();
+      if(Date.now()>deadline)break;
+      v+=level===1?Math.random()*90:0;
+      if(v>top){top=v;found=m}
+    }
+    if(found){pick=found;ms=[found,...ms.filter(m=>m!==found)]}
+    if(Date.now()>deadline)break;
+  }
+  return pick;
+}
+function finish(winner,why,word){
+  over=true;busy=false;clear('sel','dot','cap');
+  if(two){if(winner)why+='\n\n'+(winner==='w'?'Player 1 (safed)':'Player 2 (kaale)')+' jeeta! 🏆'}
+  else if(winner==='w'){save.wins++;save.hints++;persist();why+='\n\nAap jeete, +1 hint mila! 🎁'}
+  else if(winner==='b')why+='\n\nComputer jeeta.';
+  $('status').textContent=word+'! Naya khelne ke liye Naya game dabao.';hud();
+  const g=gen;
+  setTimeout(()=>{
+    if(g!==gen)return;
+    $('why').textContent=why;
+    $('word').innerHTML=[...word].map((c,i)=>`<i style="animation-delay:${.3+i*.09}s">${c===' '?'&nbsp;':c}</i>`).join('');
+    const o=$('over');o.querySelectorAll('.ring,.spark').forEach(e=>e.remove());o.className='show';sfx(!two&&winner==='b'?'lose':'win');
+    for(let i=0;i<4;i++){const r=document.createElement('div');r.className='ring';r.style.animationDelay=i*.25+'s';o.append(r)}
+    for(let i=0;i<150;i++){
+      const d=document.createElement('div');d.className='spark';
+      d.style.cssText=`left:${Math.random()*100}%;top:-20px;background:hsl(${Math.random()*360} 95% 62%)`;
+      o.append(d);
+      d.animate([{transform:'none'},{transform:`translate(${Math.random()*160-80}px,110vh) rotate(${Math.random()*1200}deg)`}],{duration:1800+Math.random()*2200,delay:Math.random()*1500,iterations:3,fill:'both'});
+    }
+  },1500);
+}
+$('hint').onclick=()=>{
+  if(over||busy||!save.hints)return;
+  busy=true;hud();$('status').textContent='Hint dhoond raha hoon…';
+  const g=gen;
+  setTimeout(()=>{
+    if(g!==gen||over)return;
+    const m=best(3);busy=false;save.hints--;persist();hud();sfx('hint');
+    clear('hint');squares[m.from].classList.add('hint');squares[m.to].classList.add('hint');
+    $('status').textContent=`Hint: ${m.from} se ${m.to}`;
+  },60);
+};
+let ac,muted=false;
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
+document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock);
+const SOUND={move:[[420,0,.09,'triangle',200]],cap:[[180,0,.25,'sawtooth',40],[900,0,.08,'square',100]],castle:[[420,0,.09,'triangle',200],[520,.14,.09,'triangle',250]],check:[[880,0,.14,'square'],[660,.15,.22,'square']],hint:[[660,0,.12],[990,.1,.2]],win:[[523,0,.2],[659,.15,.2],[784,.3,.2],[1047,.45,.7],[130,0,.8,'sawtooth',40]],lose:[[392,0,.3,'sawtooth'],[311,.3,.3,'sawtooth'],[196,.6,.9,'sawtooth',60]]};
+function sfx(name){
+  if(muted||!ac)return;
+  for(const [f,at,len,type='sine',end] of SOUND[name]){
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;
+    o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(end,t+len);
+    g.gain.setValueAtTime(type==='sine'||type==='triangle'?.3:.12,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len);
+  }
+}
+function attackers(target,by,ignore){
+  const tx=FILES.indexOf(target[0]),ty=+target[1];
+  return Object.keys(squares).filter(s=>{
+    const p=game.get(s);
+    if(!p||p.color!==by||s===target)return false;
+    const dx=tx-FILES.indexOf(s[0]),dy=ty-s[1],ax=Math.abs(dx),ay=Math.abs(dy);
+    if(p.type==='p')return ax===1&&dy===(by==='w'?1:-1);
+    if(p.type==='n')return ax*ay===2;
+    if(p.type==='k')return Math.max(ax,ay)===1;
+    const straight=!dx||!dy,diag=ax===ay;
+    if(p.type==='r'?!straight:p.type==='b'?!diag:!(straight||diag))return false;
+    for(let i=1;i<Math.max(ax,ay);i++){
+      const m=FILES[FILES.indexOf(s[0])+Math.sign(dx)*i]+(+s[1]+Math.sign(dy)*i);
+      if(m!==ignore&&game.get(m))return false;
+    }
+    return true;
+  });
+}
+function reason(k,by){
+  const N={p:'Pawn',n:'Ghoda',b:'Oont',r:'Haathi',q:'Wazir',k:'Raja'},name=s=>N[game.get(s).type]+' ('+s+')';
+  const checkers=attackers(k,by),lines=[(by==='w'?'Kaale':'Safed')+' raja ('+k+') par check: '+checkers.map(name).join(' aur ')+'.','','Raja bhaag nahi sakta:'];
+  checkers.forEach(s=>squares[s].classList.add('hint'));
+  for(const x of [-1,0,1])for(const y of [-1,0,1]){
+    const s=FILES[FILES.indexOf(k[0])+x]+(+k[1]+y);
+    if(s===k||!squares[s])continue;
+    const p=game.get(s);
+    lines.push('• '+s+': '+(p&&p.color!==by?'apni hi piece khadi hai':attackers(s,by,k).map(name).join(', ')+' ka nishana'));
+  }
+  lines.push('',checkers.length>1?'Double check hai, isliye kaat ya rok bhi nahi sakte.':'Check dene wali piece ko na legally maar sakte hain, na raasta rok sakte hain.');
+  return lines.join('\n');
+}
+$('view').onclick=()=>{$('over').className=''};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇 Sound off':'🔊 Sound on'};
+$('new').onclick=$('again').onclick=$('mins').onchange=start;
+const step=levels=>{$('modes').hidden=levels;$('levels').hidden=!levels};
+const begin=p=>{two=p;$('menu').hidden=true;start()};
+$('vsc').onclick=()=>step(true);
+$('back').onclick=()=>step(false);
+$('vsp').onclick=()=>begin(true);
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{$('level').value=b.dataset.l;begin(false)});
+$('home').onclick=()=>{start();step(false);$('menu').hidden=false};
+start();
+</script></body></html>
